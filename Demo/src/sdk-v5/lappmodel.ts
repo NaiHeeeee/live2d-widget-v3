@@ -96,6 +96,18 @@ export class LAppModel extends CubismUserModel {
         this._state = LoadStep.LoadModel;
 
         // 結果を保存
+        // 贴图与模型、物理和动作并行下载，沿用纹理加载器的匿名跨域模式。
+        for (let i = 0; i < setting.getTextureCount(); i++) {
+          const file = setting.getTextureFileName(i);
+          if (!file) continue;
+          const preload = document.createElement('link');
+          preload.rel = 'preload';
+          preload.as = 'image';
+          preload.crossOrigin = 'anonymous';
+          preload.href = dir + file;
+          preload.onload = preload.onerror = () => preload.remove();
+          document.head.appendChild(preload);
+        }
         this.setupModel(setting);
       })
       .catch(error => {

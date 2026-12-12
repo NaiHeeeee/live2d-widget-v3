@@ -14,7 +14,6 @@ class Model {
     async loadModelList() {
         const response = await fetch(`${this.cdnPath}model_list.json`);
         this.modelList = await response.json();
-        console.log()
     }
 
     /**
@@ -25,18 +24,15 @@ class Model {
      * @returns {Promise<void>}
      */
     async loadModel(modelId, modelTexturesId, message) {
+        if (!this.modelList) await this.loadModelList();
+        if (!this.modelList.models[modelId]?.[modelTexturesId]) {
+            modelId = modelTexturesId = 0;
+        }
+        const target = this.modelList.models[modelId][modelTexturesId];
         localStorage.setItem("modelId", modelId);
         localStorage.setItem("modelTexturesId", modelTexturesId);
-        if (!this.modelList) await this.loadModelList();
-        showMessage(message, 4000, 10);
-        const target = this.modelList.models[modelId][modelTexturesId];
-        if (target === undefined) {
-            if (parseInt(modelId) === 0 && parseInt(modelTexturesId) === 0) {
-                return;
-            }
-            await this.loadModel(0, 0, this.modelList.messages[0][0]);
-            return;
-        }
+        localStorage.setItem("widgetModelName", target);
+        if (message) showMessage(message, 4000, 10);
         window.live2d.loadModel(`${this.cdnPath}`+ 'model/' + target + '/')
     }
 
@@ -49,6 +45,7 @@ class Model {
         let modelTexturesId = parseInt(localStorage.getItem("modelTexturesId"));
         if (!this.modelList) await this.loadModelList();
         const textureLength = this.modelList.models[modelId].length;
+        if (textureLength < 2) return;
         if (this.isOrderSwitch) {
             modelTexturesId = (modelTexturesId + 1) % textureLength;
         } else {
@@ -70,7 +67,7 @@ class Model {
         let modelId = localStorage.getItem("modelId");
         if (!this.modelList) await this.loadModelList();
         const index = (++modelId >= this.modelList.models.length) ? 0 : modelId;
-        this.loadModel(index, 0, this.modelList.messages[index][0]);
+        this.loadModel(index, 0, this.modelList.messages[index]);
     }
 }
 

@@ -46,15 +46,6 @@ export class LAppGlManager {
     // glコンテキストを初期化
     // @ts-ignore
     gl = canvas.getContext('webgl2');
-
-    if (!gl) {
-      // gl初期化失敗
-      alert('Cannot initialize WebGL. This browser does not support.');
-      gl = null;
-
-      document.body.innerHTML =
-        'This browser does not support the <code>&lt;canvas&gt;</code> element.';
-    }
   }
 
   /**

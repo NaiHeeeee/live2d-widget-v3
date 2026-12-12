@@ -124,10 +124,10 @@ export class LAppDelegate {
    * 実行処理。
    */
   public run(): void {
-    // メインループ
+    let frame = 0;
     const loop = (): void => {
       // インスタンスの有無の確認
-      if (s_instance == null) {
+      if (s_instance == null || gl.isContextLost()) {
         return;
       }
 
@@ -156,9 +156,17 @@ export class LAppDelegate {
       this._view.render();
 
       // ループのために再帰呼び出し
-      requestAnimationFrame(loop);
+      frame = requestAnimationFrame(loop);
     };
-    loop();
+    const sync = () => {
+      cancelAnimationFrame(frame);
+      if (document.hidden || !canvas.getClientRects().length) return;
+      LAppPal.updateTime();
+      frame = requestAnimationFrame(loop);
+    };
+    document.addEventListener('visibilitychange', sync);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(sync).observe(canvas);
+    sync();
   }
 
   /**

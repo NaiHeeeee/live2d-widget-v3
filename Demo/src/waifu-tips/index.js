@@ -152,21 +152,18 @@ function loadWidget(config) {
     }
 
     (function initModel() {
-        let modelId = localStorage.getItem("modelId"),
-            modelTexturesId = localStorage.getItem("modelTexturesId");
-        if (modelId === null) {
-            // 首次访问加载 指定模型 的 指定材质
-            modelId = 0; // 模型 ID
-            modelTexturesId = 0; // 材质 ID
+        if (window.live2d.init(config.cdnPath + "model/") === false) {
+            document.getElementById("waifu").style.display = "none";
+            return;
         }
-        new Promise((resolve, reject) => {
-            // 初始化live2d
-            window.live2d.init(config.cdnPath + "model/")
-            resolve()
-        }).then(() => {
-            // 加载live2d模型
-            model.loadModel(modelId, modelTexturesId);
-        })
+        model.loadModelList().then(() => {
+            const saved = localStorage.getItem("widgetModelName");
+            const index = model.modelList.models.findIndex(group => group.includes(saved));
+            if (index >= 0) return model.loadModel(index, model.modelList.models[index].indexOf(saved));
+            // 旧版序号 0 为默认模型，保留之前主动切换到其他模型的选择。
+            const previous = Number(localStorage.getItem("modelId"));
+            return model.loadModel(previous > 0 ? previous + 1 : 0, 0);
+        }).catch(() => showMessage("模型列表加载失败，请稍后刷新重试。", 4000, 10));
         fetch(config.waifuPath)
             .then(response => response.json())
             .then(registerEventListener)

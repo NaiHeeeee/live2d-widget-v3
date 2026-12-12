@@ -7,7 +7,7 @@
 
 import { LAppDelegate } from './lappdelegate';
 import * as LAppDefine from './lappdefine';
-import { LAppGlManager } from './lappglmanager';
+import { gl, LAppGlManager } from './lappglmanager';
 import { LAppLive2DManager } from './lapplive2dmanager';
 
 /**
@@ -60,12 +60,13 @@ window.live2d = window.live2d || {};
 window.live2d.init = (cdnPath: string) => {
   // 参数初始化
   if (
-    !LAppGlManager.getInstance() ||
+    !LAppGlManager.getInstance() || !gl ||
     !LAppDelegate.getInstance().initialize()
   ) {
-    return;
+    return false;
   }
   LAppDelegate.getInstance().run();
+  return true;
 };
 
 /**
