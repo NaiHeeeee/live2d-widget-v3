@@ -36,14 +36,12 @@
       live2dSdkPath: cdnPath + "/assets/live2d-sdk.js"
     },
     // 工具栏
-    tools: ["hitokoto", "asteroids", "express", "switch-model", "switch-texture", "photo", "info", "quit"],
+    tools: ["hitokoto", "asteroids", "express", "photo", "info", "quit"],
     // 模型拖拽
     drag: {
       enable: true,
       direction: ["x", "y"]
     },
-    // 模型切换(order: 顺序切换，random: 随机切换)
-    switchType: "order"
   }
 
   // 加载资源并初始化
@@ -61,7 +59,6 @@
         tools: config.tools,
         dragEnable: config.drag.enable,
         dragDirection: config.drag.direction,
-        switchType: config.switchType
       });
     });
   }

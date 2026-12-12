@@ -1,7 +1,5 @@
 import fa_comment from "@fortawesome/fontawesome-free/svgs/solid/comment.svg";
 import fa_paper_plane from "@fortawesome/fontawesome-free/svgs/solid/paper-plane.svg";
-import fa_user_circle from "@fortawesome/fontawesome-free/svgs/solid/circle-user.svg";
-import fa_street_view from "@fortawesome/fontawesome-free/svgs/solid/street-view.svg";
 import fa_smile_wink from "@fortawesome/fontawesome-free/svgs/solid/face-smile-wink.svg";
 import fa_info_circle from "@fortawesome/fontawesome-free/svgs/solid/circle-info.svg";
 import fa_xmark from "@fortawesome/fontawesome-free/svgs/solid/xmark.svg";
@@ -47,14 +45,6 @@ const tools = {
             window.live2d.randomExpression();
         }
     },
-    "switch-model": {
-        icon: fa_user_circle,
-        callback: () => {}
-    },
-    "switch-texture": {
-        icon: fa_street_view,
-        callback: () => {}
-    },
     "info": {
         icon: fa_info_circle,
         callback: () => {
@@ -73,11 +63,11 @@ const tools = {
         callback: () => {
             localStorage.setItem("waifu-display", Date.now());
             showMessage("愿你有一天能与重要的人重逢。", 2000, 11);
-            document.getElementById("waifu").style.bottom = "-500px";
+            document.getElementById("waifu").classList.add("waifu-closing");
             setTimeout(() => {
                 document.getElementById("waifu").style.display = "none";
                 document.getElementById("waifu-toggle").classList.add("waifu-toggle-active");
-            }, 3000);
+            }, 500);
         }
     }
 };

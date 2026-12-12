@@ -75,6 +75,20 @@ enum LoadStep {
  * モデル生成、機能コンポーネント生成、更新処理とレンダリングの呼び出しを行う。
  */
 export class LAppModel extends CubismUserModel {
+  private released = false;
+  private expressionTimer = 0;
+  private lastExpression = -1;
+
+  public get ready(): boolean {
+    return this._state === LoadStep.CompleteSetup && !this.released;
+  }
+
+  public release(): void {
+    this.released = true;
+    window.clearTimeout(this.expressionTimer);
+    super.release();
+  }
+
   /**
    * model3.jsonが置かれたディレクトリとファイルパスからモデルを生成する
    * @param dir
@@ -87,6 +101,7 @@ export class LAppModel extends CubismUserModel {
     fetch(`${this._modelHomeDir}${fileName}`)
       .then(response => response.arrayBuffer())
       .then(arrayBuffer => {
+        if (this.released) return;
         const setting: ICubismModelSetting = new CubismModelSettingJson(
           arrayBuffer,
           arrayBuffer.byteLength
@@ -158,6 +173,7 @@ export class LAppModel extends CubismUserModel {
           }
         })
         .then(arrayBuffer => {
+          if (this.released) return;
           this.loadModel(arrayBuffer, this._mocConsistency);
           this._state = LoadStep.LoadExpression;
 
@@ -193,6 +209,7 @@ export class LAppModel extends CubismUserModel {
               }
             })
             .then(arrayBuffer => {
+              if (this.released) return;
               const motion: ACubismMotion = this.loadExpression(
                 arrayBuffer,
                 arrayBuffer.byteLength,
@@ -244,6 +261,7 @@ export class LAppModel extends CubismUserModel {
             }
           })
           .then(arrayBuffer => {
+            if (this.released) return;
             this.loadPhysics(arrayBuffer, arrayBuffer.byteLength);
 
             this._state = LoadStep.LoadPose;
@@ -277,6 +295,7 @@ export class LAppModel extends CubismUserModel {
             }
           })
           .then(arrayBuffer => {
+            if (this.released) return;
             this.loadPose(arrayBuffer, arrayBuffer.byteLength);
 
             this._state = LoadStep.SetupEyeBlink;
@@ -357,6 +376,7 @@ export class LAppModel extends CubismUserModel {
             }
           })
           .then(arrayBuffer => {
+            if (this.released) return;
             this.loadUserData(arrayBuffer, arrayBuffer.byteLength);
 
             this._state = LoadStep.SetupEyeBlinkIds;
@@ -488,6 +508,7 @@ export class LAppModel extends CubismUserModel {
 
         // ロード完了時に呼び出すコールバック関数
         const onLoad = (textureInfo: TextureInfo): void => {
+          if (this.released) return;
           this.getRenderer().bindTexture(modelTextureNumber, textureInfo.id);
 
           this._textureCount++;
@@ -655,6 +676,7 @@ export class LAppModel extends CubismUserModel {
           }
         })
         .then(arrayBuffer => {
+          if (this.released) return;
           motion = this.loadMotion(
             arrayBuffer,
             arrayBuffer.byteLength,
@@ -741,6 +763,10 @@ export class LAppModel extends CubismUserModel {
     }
 
     if (motion != null) {
+      window.clearTimeout(this.expressionTimer);
+      if (expressionId !== 'expression00.exp3' && this._expressions.isExist('expression00.exp3')) {
+        this.expressionTimer = window.setTimeout(() => this.setExpression('expression00.exp3'), 2800);
+      }
       this._expressionManager.startMotionPriority(
         motion,
         false,
@@ -757,19 +783,25 @@ export class LAppModel extends CubismUserModel {
    * ランダムに選ばれた表情モーションをセットする
    */
   public setRandomExpression(): void {
-    if (this._expressions.getSize() == 0) {
-      return;
-    }
+    if (!this.ready) return;
+    const names = this._expressions._keyValues
+      .slice(0, this._expressions.getSize())
+      .map(entry => entry.first)
+      .filter(name => name !== 'expression00.exp3');
+    if (!names.length) return;
+    let index = Math.floor(Math.random() * names.length);
+    if (index === this.lastExpression) index = (index + 1) % names.length;
+    this.lastExpression = index;
+    this.setExpression(names[index]);
+  }
 
-    const no: number = Math.floor(Math.random() * this._expressions.getSize());
-
-    for (let i = 0; i < this._expressions.getSize(); i++) {
-      if (i == no) {
-        const name: string = this._expressions._keyValues[i].first;
-        this.setExpression(name);
-        return;
-      }
+  public containsPoint(x: number, y: number): boolean {
+    const model = this.getModel();
+    for (let i = 0; i < model.getDrawableCount(); i++) {
+      if (model.getDrawableDynamicFlagIsVisible(i) && model.getDrawableOpacity(i) > 0 &&
+          this.isHit(model.getDrawableId(i), x, y)) return true;
     }
+    return false;
   }
 
   /**
@@ -835,6 +867,7 @@ export class LAppModel extends CubismUserModel {
           }
         })
         .then(arrayBuffer => {
+          if (this.released) return;
           const tmpMotion: CubismMotion = this.loadMotion(
             arrayBuffer,
             arrayBuffer.byteLength,

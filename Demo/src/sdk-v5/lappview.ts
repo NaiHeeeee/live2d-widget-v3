@@ -15,7 +15,6 @@ import { LAppLive2DManager } from './lapplive2dmanager';
 import { LAppPal } from './lapppal';
 import { LAppSprite } from './lappsprite';
 import { TextureInfo } from './lapptexturemanager';
-import { TouchManager } from './touchmanager';
 
 /**
  * 描画クラス。
@@ -31,7 +30,6 @@ export class LAppView {
     this._gear = null;
 
     // タッチ関係のイベント管理
-    this._touchManager = new TouchManager();
 
     // デバイス座標からスクリーン座標に変換するための
     this._deviceToScreen = new CubismMatrix44();
@@ -83,7 +81,6 @@ export class LAppView {
    */
   public release(): void {
     this._viewMatrix = null;
-    this._touchManager = null;
     this._deviceToScreen = null;
 
     // this._gear.release();
@@ -174,75 +171,6 @@ export class LAppView {
   }
 
   /**
-   * タッチされた時に呼ばれる。
-   *
-   * @param pointX スクリーンX座標
-   * @param pointY スクリーンY座標
-   */
-  public onTouchesBegan(pointX: number, pointY: number): void {
-    this._touchManager.touchesBegan(
-      pointX * window.devicePixelRatio,
-      pointY * window.devicePixelRatio
-    );
-  }
-
-  /**
-   * タッチしているときにポインタが動いたら呼ばれる。
-   *
-   * @param pointX スクリーンX座標
-   * @param pointY スクリーンY座標
-   */
-  public onTouchesMoved(pointX: number, pointY: number): void {
-    const viewX: number = this.transformViewX(this._touchManager.getX());
-    const viewY: number = this.transformViewY(this._touchManager.getY());
-
-    this._touchManager.touchesMoved(
-      pointX * window.devicePixelRatio,
-      pointY * window.devicePixelRatio
-    );
-
-    const live2DManager: LAppLive2DManager = LAppLive2DManager.getInstance();
-    live2DManager.onDrag(viewX, viewY);
-  }
-
-  /**
-   * タッチが終了したら呼ばれる。
-   *
-   * @param pointX スクリーンX座標
-   * @param pointY スクリーンY座標
-   */
-  public onTouchesEnded(pointX: number, pointY: number): void {
-    // タッチ終了
-    const live2DManager: LAppLive2DManager = LAppLive2DManager.getInstance();
-    // live2DManager.onDrag(0.0, 0.0);
-
-    {
-      // シングルタップ
-      const x: number = this._deviceToScreen.transformX(
-        this._touchManager.getX()
-      ); // 論理座標変換した座標を取得。
-      const y: number = this._deviceToScreen.transformY(
-        this._touchManager.getY()
-      ); // 論理座標変化した座標を取得。
-
-      if (LAppDefine.DebugTouchLogEnable) {
-        LAppPal.printMessage(`[APP]touchesEnded x: ${x} y: ${y}`);
-      }
-      live2DManager.onTap(x, y);
-
-      // 歯車にタップしたか
-      // if (
-      //   this._gear.isHit(
-      //     pointX * window.devicePixelRatio,
-      //     pointY * window.devicePixelRatio
-      //   )
-      // ) {
-      //   live2DManager.nextScene();
-      // }
-    }
-  }
-
-  /**
    * X座標をView座標に変換する。
    *
    * @param deviceX デバイスX座標
@@ -279,7 +207,6 @@ export class LAppView {
     return this._deviceToScreen.transformY(deviceY);
   }
 
-  _touchManager: TouchManager; // タッチマネージャー
   _deviceToScreen: CubismMatrix44; // デバイスからスクリーンへの行列
   _viewMatrix: CubismViewMatrix; // viewMatrix
   _programId: WebGLProgram; // シェーダID

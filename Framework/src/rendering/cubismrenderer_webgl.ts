@@ -21,6 +21,19 @@ let s_fbo: WebGLFramebuffer;
  * クリッピングマスクの処理を実行するクラス
  */
 export class CubismClippingManager_WebGL extends CubismClippingManager<CubismClippingContext_WebGL> {
+  public release(): void {
+    if (this._maskTexture) {
+      for (let i = 0; i < this._maskRenderTextures.getSize(); i++) {
+        this.gl.deleteFramebuffer(this._maskRenderTextures.at(i));
+        this.gl.deleteTexture(this._maskColorBuffers.at(i));
+      }
+      this._maskRenderTextures.clear();
+      this._maskColorBuffers.clear();
+      this._maskTexture = null;
+    }
+    super.release();
+  }
+
   /**
    * テンポラリのレンダーテクスチャのアドレスを取得する
    * FrameBufferObjectが存在しない場合、新しく生成する

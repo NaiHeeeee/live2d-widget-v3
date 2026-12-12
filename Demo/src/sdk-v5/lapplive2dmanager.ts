@@ -6,10 +6,10 @@
  */
 
 import { CubismMatrix44 } from '@framework/math/cubismmatrix44';
-import { ACubismMotion } from '@framework/motion/acubismmotion';
 import { csmVector } from '@framework/type/csmvector';
 
 import * as LAppDefine from './lappdefine';
+import { LAppDelegate } from './lappdelegate';
 import { canvas } from './lappglmanager';
 import { LAppModel } from './lappmodel';
 import { LAppPal } from './lapppal';
@@ -70,6 +70,7 @@ export class LAppLive2DManager {
     }
 
     this._models.clear();
+    LAppDelegate.getInstance().getTextureManager().releaseTextures();
   }
 
   /**
@@ -95,43 +96,22 @@ export class LAppLive2DManager {
    * @param y 画面のY座標
    */
   public onTap(x: number, y: number): void {
-    if (LAppDefine.DebugLogEnable) {
-      LAppPal.printMessage(
-        `[APP]tap point: {x: ${x.toFixed(2)} y: ${y.toFixed(2)}}`
-      );
+    const model = this.getModel(0);
+    if (!model?.ready) return;
+    const areas = ['饮料', '蛋糕', '刘海', '左侧后发', '右侧后发'];
+    const area = areas.find(name => model.hitTest(name, x, y));
+    if (area) {
+      const expressions: Record<string, string> = {
+        '饮料': 'expression00.exp3', '蛋糕': 'expression8.exp3',
+        '刘海': 'expression5.exp3', '左侧后发': 'expression3.exp3',
+        '右侧后发': 'expression10.exp3'
+      };
+      model.setExpression(expressions[area]);
+    } else {
+      if (!model.containsPoint(x, y)) return;
+      model.startRandomMotion(LAppDefine.MotionGroupTapBody, LAppDefine.PriorityNormal);
     }
-
-    for (let i = 0; i < this._models.getSize(); i++) {
-      // if (this._models.at(i).hitTest(LAppDefine.HitAreaNameHead, x, y)) {
-      //   if (LAppDefine.DebugLogEnable) {
-      //     LAppPal.printMessage(
-      //       `[APP]hit area: [${LAppDefine.HitAreaNameHead}]`
-      //     );
-      //   }
-      //   this._models.at(i).setRandomExpression();
-      // } else if (this._models.at(i).hitTest(LAppDefine.HitAreaNameBody, x, y)) {
-      //   if (LAppDefine.DebugLogEnable) {
-      //     LAppPal.printMessage(
-      //       `[APP]hit area: [${LAppDefine.HitAreaNameBody}]`
-      //     );
-      //   }
-      //   this._models
-      //     .at(i)
-      //     .startRandomMotion(
-      //       LAppDefine.MotionGroupTapBody,
-      //       LAppDefine.PriorityNormal,
-      //       this._finishedMotion
-      //     );
-      // }
-      // 点击画布后播放随机动作
-      this._models
-        .at(i)
-        .startRandomMotion(
-          LAppDefine.MotionGroupTapBody,
-          LAppDefine.PriorityNormal,
-          this._finishedMotion
-        );
-    }
+    canvas.dispatchEvent(new CustomEvent('live2d:tap', { detail: area || 'default' }));
   }
 
   /**
@@ -225,11 +205,6 @@ export class LAppLive2DManager {
   _viewMatrix: CubismMatrix44; // モデル描画に用いるview行列
   _models: csmVector<LAppModel>; // モデルインスタンスのコンテナ
   _sceneIndex: number; // 表示するシーンのインデックス値
-  // モーション再生終了のコールバック関数
-  _finishedMotion = (self: ACubismMotion): void => {
-    LAppPal.printMessage('Motion Finished:');
-    console.log(self);
-  };
 
   /**
    * 加载模型

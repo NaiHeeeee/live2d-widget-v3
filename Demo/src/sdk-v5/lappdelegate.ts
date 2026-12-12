@@ -69,22 +69,6 @@ export class LAppDelegate {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    const supportTouch: boolean = 'ontouchend' in canvas;
-
-    if (supportTouch) {
-      // タッチ関連コールバック関数登録
-      canvas.addEventListener('touchstart', onTouchBegan, { passive: true });
-      canvas.addEventListener('touchmove', onTouchMoved, { passive: true });
-      canvas.addEventListener('touchend', onTouchEnded, { passive: true });
-      canvas.addEventListener('touchcancel', onTouchCancel, { passive: true });
-    } else {
-      // マウス関連コールバック関数登録
-      // canvas.addEventListener('mousedown', onClickBegan, { passive: true });
-      // canvas.addEventListener('mousemove', onMouseMoved, { passive: true });
-      window.addEventListener('mousemove', onMouseMoved, { passive: true });
-      canvas.addEventListener('mouseup', onClickEnded, { passive: true });
-    }
-
     // AppViewの初期化
     this._view.initialize();
 
@@ -107,6 +91,7 @@ export class LAppDelegate {
    * 解放する。
    */
   public release(): void {
+    this.stopRendering?.();
     this._textureManager.release();
     this._textureManager = null;
 
@@ -120,15 +105,75 @@ export class LAppDelegate {
     CubismFramework.dispose();
   }
 
+  private stopRendering?: () => void;
+
   /**
    * 実行処理。
    */
   public run(): void {
+    this.stopRendering?.();
+    const manager = LAppLive2DManager.getInstance();
+    const events = new AbortController();
+    const options = { passive: true, signal: events.signal };
+    let pointer: PointerEvent | null = null;
+    let press: PointerEvent | null = null;
+    let resetTimer = 0;
+    let lastTap = -Infinity;
+    const reset = () => {
+      window.clearTimeout(resetTimer);
+      pointer = press = null;
+      manager.onDrag(0, 0);
+    };
+    const moved = (e: PointerEvent) =>
+      press && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > 8;
+    const position = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {
+        x: this._view.transformViewX((e.clientX - rect.left) * canvas.width / rect.width),
+        y: this._view.transformViewY((e.clientY - rect.top) * canvas.height / rect.height)
+      };
+    };
+    canvas.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      press = pointer = e;
+      canvas.setPointerCapture(e.pointerId);
+    }, options);
+    window.addEventListener('pointermove', e => {
+      if (!visible || !e.isPrimary || (e.pointerType !== 'mouse' && e.target !== canvas)) return;
+      if (moved(e)) press = null;
+      pointer = e;
+    }, options);
+    canvas.addEventListener('pointerup', e => {
+      if (press?.pointerId !== e.pointerId) return;
+      const tap = !moved(e) && e.timeStamp - press.timeStamp < 650;
+      press = null;
+      if (!tap || e.timeStamp - lastTap < 400) return;
+      const point = position(e);
+      if (!point) return;
+      lastTap = e.timeStamp;
+      manager.onTap(point.x, point.y);
+    }, options);
+    canvas.addEventListener('pointercancel', reset, options);
+    document.documentElement.addEventListener('pointerleave', reset, options);
+    window.addEventListener('blur', reset, options);
+    let visible = true;
     let frame = 0;
     const loop = (): void => {
       // インスタンスの有無の確認
       if (s_instance == null || gl.isContextLost()) {
         return;
+      }
+
+      if (pointer) {
+        const point = position(pointer);
+        pointer = null;
+        if (point) {
+          const scale = Math.max(1, Math.hypot(point.x, point.y));
+          manager.onDrag(point.x / scale, point.y / scale);
+          window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(reset, 1800);
+        }
       }
 
       // 時間更新
@@ -160,12 +205,28 @@ export class LAppDelegate {
     };
     const sync = () => {
       cancelAnimationFrame(frame);
-      if (document.hidden || !canvas.getClientRects().length) return;
+      if (!visible || document.hidden || !canvas.getClientRects().length) return reset();
       LAppPal.updateTime();
       frame = requestAnimationFrame(loop);
     };
     document.addEventListener('visibilitychange', sync);
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(sync).observe(canvas);
+    const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    resize?.observe(canvas);
+    const viewport = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(entries => {
+          visible = entries[entries.length - 1].isIntersecting;
+          sync();
+        })
+      : null;
+    viewport?.observe(canvas);
+    this.stopRendering = () => {
+      events.abort();
+      reset();
+      cancelAnimationFrame(frame);
+      resize?.disconnect();
+      viewport?.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+    };
     sync();
   }
 
@@ -266,9 +327,6 @@ export class LAppDelegate {
    * コンストラクタ
    */
   constructor() {
-    this._captured = false;
-    this._mouseX = 0.0;
-    this._mouseY = 0.0;
     this._isEnd = false;
 
     this._cubismOption = new Option();
@@ -307,139 +365,6 @@ export class LAppDelegate {
 
   _cubismOption: Option; // Cubism SDK Option
   _view: LAppView; // View情報
-  _captured: boolean; // クリックしているか
-  _mouseX: number; // マウスX座標
-  _mouseY: number; // マウスY座標
   _isEnd: boolean; // APP終了しているか
   _textureManager: LAppTextureManager; // テクスチャマネージャー
-}
-
-/**
- * クリックしたときに呼ばれる。
- */
-function onClickBegan(e: MouseEvent): void {
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-  LAppDelegate.getInstance()._captured = true;
-
-  const posX: number = e.pageX;
-  const posY: number = e.pageY;
-
-  LAppDelegate.getInstance()._view.onTouchesBegan(posX, posY);
-}
-
-/**
- * マウスポインタが動いたら呼ばれる。
- */
-function onMouseMoved(e: MouseEvent): void {
-  // if (!LAppDelegate.getInstance()._captured) {
-  //   return;
-  // }
-
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-
-  // const rect = (e.target as Element).getBoundingClientRect();
-  const rect = canvas.getBoundingClientRect();
-  const posX: number = e.clientX - rect.left;
-  const posY: number = e.clientY - rect.top;
-
-  LAppDelegate.getInstance()._view.onTouchesMoved(posX, posY);
-}
-
-/**
- * クリックが終了したら呼ばれる。
- */
-function onClickEnded(e: MouseEvent): void {
-  LAppDelegate.getInstance()._captured = false;
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-
-  const rect = (e.target as Element).getBoundingClientRect();
-  const posX: number = e.clientX - rect.left;
-  const posY: number = e.clientY - rect.top;
-
-  LAppDelegate.getInstance()._view.onTouchesEnded(posX, posY);
-}
-
-/**
- * タッチしたときに呼ばれる。
- */
-function onTouchBegan(e: TouchEvent): void {
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-
-  LAppDelegate.getInstance()._captured = true;
-
-  const posX = e.changedTouches[0].pageX;
-  const posY = e.changedTouches[0].pageY;
-
-  LAppDelegate.getInstance()._view.onTouchesBegan(posX, posY);
-}
-
-/**
- * スワイプすると呼ばれる。
- */
-function onTouchMoved(e: TouchEvent): void {
-  // if (!LAppDelegate.getInstance()._captured) {
-  //   return;
-  // }
-
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-
-  const rect = (e.target as Element).getBoundingClientRect();
-
-  const posX = e.changedTouches[0].clientX - rect.left;
-  const posY = e.changedTouches[0].clientY - rect.top;
-
-  LAppDelegate.getInstance()._view.onTouchesMoved(posX, posY);
-}
-
-/**
- * タッチが終了したら呼ばれる。
- */
-function onTouchEnded(e: TouchEvent): void {
-  LAppDelegate.getInstance()._captured = false;
-
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-
-  const rect = (e.target as Element).getBoundingClientRect();
-
-  const posX = e.changedTouches[0].clientX - rect.left;
-  const posY = e.changedTouches[0].clientY - rect.top;
-
-  LAppDelegate.getInstance()._view.onTouchesEnded(posX, posY);
-}
-
-/**
- * タッチがキャンセルされると呼ばれる。
- */
-function onTouchCancel(e: TouchEvent): void {
-  LAppDelegate.getInstance()._captured = false;
-
-  if (!LAppDelegate.getInstance()._view) {
-    LAppPal.printMessage('view notfound');
-    return;
-  }
-
-  const rect = (e.target as Element).getBoundingClientRect();
-
-  const posX = e.changedTouches[0].clientX - rect.left;
-  const posY = e.changedTouches[0].clientY - rect.top;
-
-  LAppDelegate.getInstance()._view.onTouchesEnded(posX, posY);
 }

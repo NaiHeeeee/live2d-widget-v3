@@ -25,13 +25,7 @@ export class LAppTextureManager {
    * 解放する。
    */
   public release(): void {
-    for (
-      let ite: iterator<TextureInfo> = this._textures.begin();
-      ite.notEqual(this._textures.end());
-      ite.preIncrement()
-    ) {
-      gl.deleteTexture(ite.ptr().id);
-    }
+    this.releaseTextures();
     this._textures = null;
   }
 
@@ -57,16 +51,8 @@ export class LAppTextureManager {
         ite.ptr().fileName == fileName &&
         ite.ptr().usePremultply == usePremultiply
       ) {
-        // 2回目以降はキャッシュが使用される(待ち時間なし)
-        // WebKitでは同じImageのonloadを再度呼ぶには再インスタンスが必要
-        // 詳細：https://stackoverflow.com/a/5024181
-        ite.ptr().img = new Image();
-        ite
-          .ptr()
-          .img.addEventListener('load', (): void => callback(ite.ptr()), {
-            passive: true
-          });
-        ite.ptr().img.src = fileName;
+        const cached = ite.ptr();
+        queueMicrotask(() => callback(cached));
         return;
       }
     }
@@ -75,9 +61,19 @@ export class LAppTextureManager {
     const img = new Image();
     // 图片跨域
     img.crossOrigin = 'anonymous';
+    this.pending.add(img);
+    img.onerror = () => {
+      if (!this.pending.has(img)) return;
+      if (fileName.endsWith('.webp') && img.src.endsWith('.webp')) {
+        img.src = fileName.slice(0, -5) + '.png';
+        return;
+      }
+      this.pending.delete(img);
+    };
     img.addEventListener(
       'load',
       (): void => {
+        if (!this.pending.delete(img)) return;
         // テクスチャオブジェクトの作成
         const tex: WebGLTexture = gl.createTexture();
 
@@ -119,7 +115,6 @@ export class LAppTextureManager {
           textureInfo.width = img.width;
           textureInfo.height = img.height;
           textureInfo.id = tex;
-          textureInfo.img = img;
           textureInfo.usePremultply = usePremultiply;
           this._textures.pushBack(textureInfo);
         }
@@ -137,10 +132,11 @@ export class LAppTextureManager {
    * 配列に存在する画像全てを解放する。
    */
   public releaseTextures(): void {
+    this.pending.forEach(img => img.removeAttribute('src'));
+    this.pending.clear();
     for (let i = 0; i < this._textures.getSize(); i++) {
-      this._textures.set(i, null);
+      gl.deleteTexture(this._textures.at(i).id);
     }
-
     this._textures.clear();
   }
 
@@ -178,6 +174,7 @@ export class LAppTextureManager {
     }
   }
 
+  private pending = new Set<HTMLImageElement>();
   _textures: csmVector<TextureInfo>;
 }
 
@@ -185,7 +182,6 @@ export class LAppTextureManager {
  * 画像情報構造体
  */
 export class TextureInfo {
-  img: HTMLImageElement; // 画像
   id: WebGLTexture = null; // テクスチャ
   width = 0; // 横幅
   height = 0; // 高さ
