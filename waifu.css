@@ -29,7 +29,12 @@
 	margin-left: 0;
 }
 
+@media (max-width: 767px) {
+	#waifu, #waifu-toggle { display: none !important; }
+}
+
 #waifu {
+	pointer-events: none;
 	bottom: -1000px;
 	left: 0;
 	line-height: 0;
@@ -80,7 +85,13 @@
 	color: #0099cc;
 }
 
+#waifu:not(.waifu-closing) #live2d {
+	pointer-events: auto;
+}
+
 #live2d {
+	/* 流萤头部两侧留出动作余量，画布上方的空白交给页面。 */
+	clip-path: polygon(0 34%, 8% 34%, 12% 15%, 30% 5%, 56% 5%, 72% 19%, 76% 54%, 100% 54%, 100% 100%, 0 100%);
 	cursor: pointer;
 	touch-action: manipulation;
 	height: 300px;
@@ -89,7 +100,7 @@
 }
 
 @media (hover: none) {
-	#waifu #waifu-tool { opacity: 1; }
+	#waifu:not(.waifu-closing) #waifu-tool { opacity: 1; pointer-events: auto; }
 }
 
 #waifu-tool {
@@ -101,12 +112,9 @@
 	transition: opacity .2s;
 }
 
-#live2d:hover +#waifu-tool {
-	opacity: 1;
-}
-
-#waifu-tool:focus-within,
-#waifu-tool:hover {
+#waifu.waifu-tools-active:not(.waifu-closing) #waifu-tool,
+#waifu:not(.waifu-closing) #waifu-tool:focus-within {
+	pointer-events: auto;
 	opacity: 1;
 }
 

@@ -98,20 +98,22 @@ export class LAppLive2DManager {
   public onTap(x: number, y: number): void {
     const model = this.getModel(0);
     if (!model?.ready) return;
-    const areas = ['饮料', '蛋糕', '刘海', '左侧后发', '右侧后发'];
-    const area = areas.find(name => model.hitTest(name, x, y));
-    if (area) {
-      const expressions: Record<string, string> = {
-        '饮料': 'expression00.exp3', '蛋糕': 'expression8.exp3',
-        '刘海': 'expression5.exp3', '左侧后发': 'expression3.exp3',
-        '右侧后发': 'expression10.exp3'
-      };
-      model.setExpression(expressions[area]);
-    } else {
-      if (!model.containsPoint(x, y)) return;
+    const area = model.touchArea(x, y);
+    if (!area) return;
+    const expressions: Record<string, string> = {
+      '饮料': 'expression00.exp3', '蛋糕': 'expression8.exp3',
+      '头顶': 'expression2.exp3', '刘海': 'expression1.exp3',
+      '脸颊': 'expression10.exp3', '手': 'expression3.exp3',
+      '左侧后发': 'expression6.exp3', '右侧后发': 'expression4.exp3',
+      '鞋子': 'expression9.exp3'
+    };
+    if (area === '身体') {
+      model.setExpression('expression00.exp3');
       model.startRandomMotion(LAppDefine.MotionGroupTapBody, LAppDefine.PriorityNormal);
+    } else {
+      model.setExpression(expressions[area]);
     }
-    canvas.dispatchEvent(new CustomEvent('live2d:tap', { detail: area || 'default' }));
+    canvas.dispatchEvent(new CustomEvent('live2d:tap', { detail: area }));
   }
 
   /**

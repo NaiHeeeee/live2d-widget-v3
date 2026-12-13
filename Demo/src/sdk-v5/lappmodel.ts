@@ -78,6 +78,8 @@ export class LAppModel extends CubismUserModel {
   private released = false;
   private expressionTimer = 0;
   private lastExpression = -1;
+  private closedSeconds = 0;
+  private shortExpression = false;
 
   public get ready(): boolean {
     return this._state === LoadStep.CompleteSetup && !this.released;
@@ -572,6 +574,20 @@ export class LAppModel extends CubismUserModel {
     this._model.saveParameters(); // 状態を保存
     //--------------------------------------------------------------------------
 
+    // “很可爱”会闭眼九秒，TapBody 又会继承上一个姿势。只修正基础姿势，不覆盖表情层。
+    if (this._eyeBlinkIds.getSize() === 2) {
+      const left = this._eyeBlinkIds.at(0);
+      const right = this._eyeBlinkIds.at(1);
+      const open = Math.max(this._model.getParameterValueById(left), this._model.getParameterValueById(right));
+      this.closedSeconds = open < 0.9 ? this.closedSeconds + deltaTimeSeconds : 0;
+      if (this.closedSeconds > 0.85) {
+        const t = Math.min(1, (this.closedSeconds - 0.85) / 0.3);
+        const weight = t * t * (3 - 2 * t);
+        this._model.setParameterValueById(left, 1, weight);
+        this._model.setParameterValueById(right, 1, weight);
+      }
+    }
+
     // まばたき
     if (!motionUpdated) {
       if (this._eyeBlink != null) {
@@ -763,10 +779,15 @@ export class LAppModel extends CubismUserModel {
     }
 
     if (motion != null) {
-      window.clearTimeout(this.expressionTimer);
-      if (expressionId !== 'expression00.exp3' && this._expressions.isExist('expression00.exp3')) {
-        this.expressionTimer = window.setTimeout(() => this.setExpression('expression00.exp3'), 2800);
+      // 连点闭眼表情也沿用首次的恢复时间，避免不断延长闭眼。
+      const short = /^expression(3|4|5|7|8|10)\.exp3$/.test(expressionId);
+      if (!short || !this.shortExpression) {
+        window.clearTimeout(this.expressionTimer);
+        if (expressionId !== 'expression00.exp3' && this._expressions.isExist('expression00.exp3')) {
+          this.expressionTimer = window.setTimeout(() => this.setExpression('expression00.exp3'), short ? 1050 : 2800);
+        }
       }
+      this.shortExpression = short;
       this._expressionManager.startMotionPriority(
         motion,
         false,
@@ -795,13 +816,32 @@ export class LAppModel extends CubismUserModel {
     this.setExpression(names[index]);
   }
 
-  public containsPoint(x: number, y: number): boolean {
-    const model = this.getModel();
-    for (let i = 0; i < model.getDrawableCount(); i++) {
-      if (model.getDrawableDynamicFlagIsVisible(i) && model.getDrawableOpacity(i) > 0 &&
-          this.isHit(model.getDrawableId(i), x, y)) return true;
+  public touchArea(x: number, y: number): string | null {
+    // 按流萤的实时网格判定，避免把椅子、桌面也当成身体。
+    const ids = CubismFramework.getIdManager();
+    const hit = (...parts: number[]) => parts.some(part =>
+      this.isHit(ids.getId(`ArtMesh${part}`), x, y)
+    );
+    if (this.hitTest('饮料', x, y)) return '饮料';
+    if (this.hitTest('蛋糕', x, y)) return '蛋糕';
+    if (hit(58)) {
+      // 刘海的包围盒覆盖眼睛，按当前脸部网格的高度划分上下区域。
+      const face = this._model.getDrawableIndex(ids.getId('ArtMesh58'));
+      const vertices = this._model.getDrawableVertices(face);
+      let top = -Infinity, bottom = Infinity;
+      for (let i = 1; i < vertices.length; i += 2) {
+        top = Math.max(top, vertices[i]);
+        bottom = Math.min(bottom, vertices[i]);
+      }
+      return this._modelMatrix.invertTransformY(y) > (top + bottom) / 2 ? '刘海' : '脸颊';
     }
-    return false;
+    if (hit(16, 17, 18, 69, 152)) return '头顶';
+    if (hit(118, 119, 120, 132)) return '手';
+    if (this.hitTest('左侧后发', x, y)) return '左侧后发';
+    if (this.hitTest('右侧后发', x, y)) return '右侧后发';
+    if (hit(133, 137, 143)) return '鞋子';
+    if (hit(106, 108, 125, 129, 131, 136, 145)) return '身体';
+    return null;
   }
 
   /**
