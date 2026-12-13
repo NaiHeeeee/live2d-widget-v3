@@ -95,7 +95,10 @@ window.live2d.getCanvasBlob = () => {
  * 释放模型
  */
 window.addEventListener(
-  'beforeunload',
-  (): void => LAppDelegate.releaseInstance(),
+  'pagehide',
+  (event: PageTransitionEvent): void => {
+    // A cached document keeps its canvas and resumes the same renderer.
+    if (!event.persisted) LAppDelegate.releaseInstance();
+  },
   { passive: true }
 );

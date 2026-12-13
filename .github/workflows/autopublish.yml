@@ -2,8 +2,7 @@ name: Node.js Package
 
 on:
   push:
-    branches:
-      - main
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
@@ -12,18 +11,18 @@ permissions:
 jobs:
   publish-npm:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Publish to npm
+      - name: Verify release
         run: |
-          npm --version
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "${NAME}@${VERSION}" version >/dev/null 2>&1; then
-            echo "${NAME}@${VERSION} 已存在，跳过发布"
-          else
-            npm publish --access public
-          fi
+          test "$GITHUB_REF_NAME" = "$(node -p "require('./package.json').version")"
+          node --check live2d-sdk.js
+          node --check waifu-tips.js
+      - name: Publish to npm
+        run: npm publish --access public

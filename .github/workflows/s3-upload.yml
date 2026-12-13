@@ -1,17 +1,41 @@
 name: Upload to S3
 
-on: [push]
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: widget-s3
+  cancel-in-progress: false
 
 jobs:
   upload:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@master
-      - uses: shallwefootball/s3-upload-action@master
+      - uses: actions/checkout@v4
         with:
-          aws_key_id: ${{ secrets.AWS_KEY_ID }}
-          aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
-          aws_bucket: ${{ secrets.AWS_BUCKET }}
-          source_dir: '.'
-          destination_dir: ''
-          endpoint: s3.bitiful.net
+          persist-credentials: false
+      - name: Stage runtime files
+        run: |
+          test "$GITHUB_REF_NAME" = "$(node -p "require('./package.json').version")"
+          mkdir "$RUNNER_TEMP/widget"
+          git archive HEAD Core Resources live2d-sdk.js waifu-tips.js waifu-tips.json waifu.css package.json |
+            tar -x -C "$RUNNER_TEMP/widget"
+      - name: Upload runtime files
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_BUCKET: ${{ secrets.AWS_BUCKET }}
+          AWS_DEFAULT_REGION: cn-east-1
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: '5'
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        run: |
+          aws configure set default.s3.addressing_style virtual
+          aws configure set default.s3.max_concurrent_requests 4
+          aws s3 cp "$RUNNER_TEMP/widget/" "s3://$AWS_BUCKET/" --recursive --no-follow-symlinks \
+            --endpoint-url https://s3.bitiful.net --only-show-errors

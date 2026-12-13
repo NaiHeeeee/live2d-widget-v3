@@ -2,6 +2,14 @@
 
 基于 [letere-gzj/live2d-widget-v3](https://github.com/letere-gzj/live2d-widget-v3) 和 Cubism SDK for Web 5，使用 [Scighost/Firefly 的流萤模型](https://github.com/Scighost/Firefly/tree/main/model)。支持 WebGL 2 和 moc3 模型。
 
+## 1.4.1
+
+- 浏览器前进或后退恢复缓存页面时继续绘制，保留当前模型和交互状态。
+
+## 1.4.0
+
+- 扩展触摸区域，按模型轮廓限制点击范围并清理过期消息。
+
 ## 1.3.0
 
 - 组件直接加载流萤，忽略旧版模型选择和切换按钮配置。其他模型及列表保留在仓库中。
@@ -16,7 +24,7 @@
 ```html
 <script>
 (async () => {
-  const base = 'https://cdn.jsdelivr.net/npm/naihe-live2d-widget-v3@1.3.0/';
+  const base = 'https://cdn.jsdelivr.net/npm/naihe-live2d-widget-v3@1.4.1/';
   const style = document.createElement('link');
   style.rel = 'stylesheet';
   style.href = base + 'waifu.css';
@@ -60,4 +68,4 @@ npm start
 
 ## 发布与授权
 
-推送到 main 时会尝试发布 package.json 声明的版本。发布后用 `npm view naihe-live2d-widget-v3 version` 核验。SDK、模型、美术与音频的使用请分别遵循原作者的授权条款。
+推送与 package.json 版本相同的数字标签（如 `1.4.1`）时发布 npm 并上传 S3 运行资源。仅推送 main 不会发布。发布后用 `npm view naihe-live2d-widget-v3 version` 核验。SDK、模型、美术与音频的使用请分别遵循原作者的授权条款。

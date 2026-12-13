@@ -210,6 +210,7 @@ export class LAppDelegate {
       frame = requestAnimationFrame(loop);
     };
     document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pageshow', sync, options);
     const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
     resize?.observe(canvas);
     const viewport = typeof IntersectionObserver !== 'undefined'
